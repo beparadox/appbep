@@ -1,0 +1,890 @@
+/* The 1st of the Month (/first-of-the-month). Keyframes are prefixed fotm- (names must be
+   unique site-wide). Every scene's timeline is here, in seconds from when the scene mounts. */
+
+@font-face {
+  font-family: 'Outfit';
+  src: url('/fonts/outfit-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pacifico';
+  src: url('/fonts/pacifico-latin.woff2') format('woff2');
+  font-display: swap;
+}
+
+.fotm-page {
+  min-height: 100vh;
+  margin: 0;
+  padding: 1.5rem 1rem 3rem;
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at top, #3a2416, #120a06 70%);
+  color: #f3e6c8;
+  font-family: 'Outfit', system-ui, sans-serif;
+  text-align: center;
+}
+.fotm-title {
+  margin: 0 0 1rem;
+  font-family: 'Pacifico', cursive;
+  font-weight: normal;
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  color: #f6d36b;
+  text-shadow: 3px 3px 0 #1a0d08;
+}
+
+/* ---------- The screen ---------- */
+.fotm-stage {
+  position: relative;
+  width: min(100%, 56rem);
+  margin: 0 auto;
+  border: 4px solid #1a0d08;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 3px #c9973f,
+    0 14px 40px rgb(0 0 0 / 60%);
+  overflow: hidden;
+  background: #000;
+}
+.fotm-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Old film: a faint flicker over everything. */
+.fotm-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(255 240 200 / 4%);
+  animation: fotm-flicker 0.18s steps(2) infinite;
+}
+@keyframes fotm-flicker {
+  50% {
+    background: rgb(0 0 0 / 5%);
+  }
+}
+
+.fotm-script {
+  font-family: 'Pacifico', cursive;
+}
+.fotm-sans {
+  font-family: 'Outfit', system-ui, sans-serif;
+}
+.fotm-bold {
+  font-weight: 800;
+}
+
+/* Waiting to start: the first scene, frozen, under a big button. */
+.fotm-paused * {
+  animation-play-state: paused !important;
+}
+.fotm-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(18 10 6 / 55%);
+  z-index: 1;
+}
+.fotm-btn {
+  font: inherit;
+  font-weight: 700;
+  border: 3px solid #1a0d08;
+  border-radius: 999px;
+  padding: 0.5rem 1.2rem;
+  background: #f6d36b;
+  color: #1a0d08;
+  box-shadow: 3px 3px 0 #1a0d08;
+  cursor: pointer;
+}
+.fotm-btn:hover,
+.fotm-btn:focus-visible {
+  background: #ffe28f;
+}
+.fotm-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #1a0d08;
+}
+.fotm-start .fotm-btn {
+  font-size: clamp(1.1rem, 3vw, 1.6rem);
+  padding: 0.8rem 1.8rem;
+}
+
+.fotm-caption {
+  min-height: 1.6em;
+  margin: 1rem auto 0;
+  max-width: 40rem;
+  font-size: clamp(1rem, 2.4vw, 1.3rem);
+  font-style: italic;
+  animation: fotm-caption-in 0.6s ease-out both;
+}
+@keyframes fotm-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.fotm-controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+.fotm-controls .fotm-btn {
+  font-size: 0.95rem;
+  background: #f3e6c8;
+}
+.fotm-credit {
+  margin-top: 1.5rem;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.fotm-credit a {
+  color: inherit;
+}
+
+/* ---------- Our hero walks ---------- */
+.fotm-leg,
+.fotm-arm,
+.fotm-boss-arm {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+/* --steps strides of 0.6s, starting at --walk-at; each leg swings opposite the other. */
+.fotm-walking .fotm-leg-a,
+.fotm-walking .fotm-arm-b {
+  animation: fotm-stride 0.6s linear var(--walk-at, 0s) var(--steps) both;
+}
+.fotm-walking .fotm-leg-b,
+.fotm-walking .fotm-arm-a {
+  animation: fotm-stride-b 0.6s linear var(--walk-at, 0s) var(--steps) both;
+}
+@keyframes fotm-stride {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(22deg);
+  }
+  75% {
+    transform: rotate(-22deg);
+  }
+}
+@keyframes fotm-stride-b {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-22deg);
+  }
+  75% {
+    transform: rotate(22deg);
+  }
+}
+@keyframes fotm-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-30px);
+  }
+}
+
+/* ---------- 0. The night before: push in through the window (0-3.2s), then the bedroom ---------- */
+.fotm-night-zoom {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: fotm-night-zoom 3.2s ease-in both;
+}
+/* Ends 6x, centred on his window (745, 84): translate = (400 - 745k, 225 - 84k). */
+@keyframes fotm-night-zoom {
+  0%,
+  20% {
+    transform: none;
+  }
+  100% {
+    transform: translate(-4070px, -279px) scale(6);
+  }
+}
+.fotm-night-fade {
+  animation: fotm-night-fade 3.3s linear both;
+}
+@keyframes fotm-night-fade {
+  0%,
+  75% {
+    opacity: 0;
+  }
+  95%,
+  100% {
+    opacity: 1;
+  }
+}
+.fotm-bedroom {
+  animation: fotm-bedroom-in 0.7s ease-out 3.1s both;
+}
+@keyframes fotm-bedroom-in {
+  from {
+    opacity: 0;
+  }
+}
+.fotm-twinkle {
+  animation: fotm-twinkle 1.5s ease-in-out infinite alternate both;
+}
+@keyframes fotm-twinkle {
+  to {
+    opacity: 0.2;
+  }
+}
+.fotm-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: fotm-breathe 1.6s ease-in-out infinite alternate both;
+}
+@keyframes fotm-breathe {
+  to {
+    transform: scaleY(1.07);
+  }
+}
+.fotm-snore {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-breathe 1.6s ease-in-out infinite alternate both;
+}
+.fotm-zzz {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-zzz 2.4s ease-out infinite both;
+}
+@keyframes fotm-zzz {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(46px, -80px) scale(1.4);
+  }
+}
+.fotm-dream {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: fotm-dream 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 4.8s both;
+}
+@keyframes fotm-dream {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+
+/* ---------- 1. The calendar (pages tear at 0.8s + 0.75s each, then the writing on the wall) ---------- */
+.fotm-page-tear {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: fotm-tear 0.9s ease-in both;
+}
+@keyframes fotm-tear {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: rotate(-7deg) translateY(-6px);
+  }
+  100% {
+    transform: translate(170px, 430px) rotate(38deg);
+    opacity: 0;
+  }
+}
+.fotm-wall-write {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-wall-write 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes fotm-wall-write {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-8deg);
+  }
+}
+
+/* ---------- 2. The office ---------- */
+.fotm-office-walk {
+  animation: fotm-office-walk 2.2s ease-out both;
+}
+@keyframes fotm-office-walk {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(455px);
+  }
+}
+/* Reach for the envelope at 2.2s, throw both arms up at 4s. */
+.fotm-office .fotm-walking .fotm-arm-a {
+  animation:
+    fotm-stride-b 0.6s linear var(--steps) both,
+    fotm-office-arm 3s ease-in-out 2.2s forwards;
+}
+@keyframes fotm-office-arm {
+  0% {
+    transform: rotate(0);
+  }
+  15%,
+  60% {
+    transform: rotate(-70deg);
+  }
+  72%,
+  100% {
+    transform: rotate(-130deg);
+  }
+}
+.fotm-office-hop {
+  animation: fotm-hop 0.45s ease-out 4.5s 3 both;
+}
+.fotm-boss-arm {
+  animation: fotm-boss-arm 4s linear both;
+}
+@keyframes fotm-boss-arm {
+  0%,
+  45%,
+  95%,
+  100% {
+    transform: rotate(0);
+  }
+  55%,
+  85% {
+    transform: rotate(70deg);
+  }
+}
+.fotm-envelope {
+  animation: fotm-envelope 4.4s linear both;
+}
+@keyframes fotm-envelope {
+  0%,
+  50% {
+    opacity: 0;
+    transform: none;
+  }
+  52%,
+  64% {
+    opacity: 1;
+    transform: none;
+  }
+  77%,
+  93% {
+    opacity: 1;
+    transform: translate(-15px, 56px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-15px, 56px);
+  }
+}
+.fotm-check-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-check-pop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 4.2s both;
+}
+@keyframes fotm-check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.15) rotate(-25deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-3deg);
+  }
+}
+
+/* ---------- 2b. The mailbox ---------- */
+/* The carrier walks up (0-2.2s), posts the letter (2.3-3.3s), walks off (3.6-5.6s). */
+.fotm-mailman-walk {
+  animation: fotm-mailman-walk 5.6s linear both;
+}
+@keyframes fotm-mailman-walk {
+  0% {
+    transform: translateX(-80px);
+  }
+  39%,
+  64% {
+    transform: translateX(330px);
+  }
+  100% {
+    transform: translateX(880px);
+  }
+}
+.fotm-mailman .fotm-leg-a,
+.fotm-mailman .fotm-arm-b {
+  animation:
+    fotm-stride 0.6s linear 4 both,
+    fotm-stride 0.6s linear 3.6s 4;
+}
+.fotm-mailman .fotm-leg-b {
+  animation:
+    fotm-stride-b 0.6s linear 4 both,
+    fotm-stride-b 0.6s linear 3.6s 4;
+}
+.fotm-mailman .fotm-arm-a {
+  animation: fotm-mailman-arm 1.3s ease-in-out 2.2s both;
+}
+@keyframes fotm-mailman-arm {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  70% {
+    transform: rotate(-70deg);
+  }
+}
+/* Lid open for the carrier (2.3s) and again for us (6.7s); flag up at 3.2s, down at 7.2s. */
+.fotm-lid {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: fotm-lid 7.6s linear both;
+}
+@keyframes fotm-lid {
+  0%,
+  30%,
+  43%,
+  88%,
+  100% {
+    transform: rotate(0);
+  }
+  33%,
+  40%,
+  90%,
+  96% {
+    transform: rotate(60deg);
+  }
+}
+.fotm-flag {
+  transform-box: fill-box;
+  transform-origin: 2px 100%;
+  animation: fotm-flag 7.6s ease-in-out both;
+}
+@keyframes fotm-flag {
+  0%,
+  42%,
+  99%,
+  100% {
+    transform: rotate(90deg);
+  }
+  46%,
+  95% {
+    transform: rotate(0);
+  }
+}
+.fotm-mail-envelope {
+  animation: fotm-mail-envelope 7.8s linear both;
+}
+@keyframes fotm-mail-envelope {
+  0%,
+  30% {
+    opacity: 0;
+    transform: none;
+  }
+  31% {
+    opacity: 1;
+    transform: none;
+  }
+  38% {
+    opacity: 1;
+    transform: translate(21px, -38px);
+  }
+  39%,
+  88% {
+    opacity: 0;
+    transform: translate(21px, -38px);
+  }
+  89% {
+    opacity: 1;
+    transform: translate(21px, -38px);
+  }
+  94%,
+  97% {
+    opacity: 1;
+    transform: translate(27px, 2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(27px, 2px);
+  }
+}
+/* The front door opens at 4.6s; out we come at 5s and walk to the box. */
+.fotm-door.fotm-house-door {
+  animation-delay: 4.6s;
+}
+.fotm-mail-walk {
+  animation: fotm-mail-walk 6.6s linear both;
+}
+@keyframes fotm-mail-walk {
+  0%,
+  75% {
+    opacity: 0;
+    transform: translate(633px, 320px);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(630px, 320px);
+  }
+  82% {
+    transform: translate(548px, 320px);
+  }
+  94% {
+    transform: translate(470px, 410px);
+  }
+  100% {
+    transform: translate(455px, 420px);
+  }
+}
+/* Reach into the box at 7s, arm up at 8s. */
+.fotm-mail .fotm-walking .fotm-arm-a {
+  animation:
+    fotm-stride-b 0.6s linear var(--walk-at) var(--steps) both,
+    fotm-office-arm 2.4s ease-in-out 6.6s forwards;
+}
+.fotm-mail-hop {
+  animation: fotm-hop 0.45s ease-out 8.2s 3 both;
+}
+.fotm-mail .fotm-check-pop {
+  animation-delay: 7.7s;
+}
+
+/* ---------- 3. The street ---------- */
+.fotm-street-walk {
+  animation: fotm-street-walk 5.6s linear both;
+}
+@keyframes fotm-street-walk {
+  0% {
+    transform: translateX(-60px);
+  }
+  80% {
+    transform: translateX(600px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(622px);
+    opacity: 0;
+  }
+}
+.fotm-note {
+  animation: fotm-note 1.6s ease-out 2 both;
+}
+@keyframes fotm-note {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -40px) rotate(15deg);
+  }
+}
+.fotm-door {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: fotm-door 0.6s ease-out 4.2s both;
+}
+@keyframes fotm-door {
+  to {
+    transform: scaleX(0.12);
+  }
+}
+.fotm-clouds {
+  animation: fotm-drift 7s linear both;
+}
+@keyframes fotm-drift {
+  to {
+    transform: translateX(-60px);
+  }
+}
+
+/* ---------- 4. The teller ---------- */
+.fotm-bank-walk {
+  animation: fotm-bank-walk 2.4s ease-out both;
+}
+@keyframes fotm-bank-walk {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(400px);
+  }
+}
+/* Hand over the check at 2.5s, arm down, then cash in the air at 6s. */
+.fotm-bank .fotm-walking .fotm-arm-a {
+  animation:
+    fotm-stride-b 0.6s linear var(--steps) both,
+    fotm-bank-arm 4.5s ease-in-out 2.2s forwards;
+}
+@keyframes fotm-bank-arm {
+  0% {
+    transform: rotate(0);
+  }
+  6%,
+  22% {
+    transform: rotate(-75deg);
+  }
+  32%,
+  84% {
+    transform: rotate(0);
+  }
+  90%,
+  100% {
+    transform: rotate(-130deg);
+  }
+}
+.fotm-bank-hop {
+  animation: fotm-hop 0.45s ease-out 6.1s 3 both;
+}
+.fotm-bank-check {
+  animation: fotm-bank-check 4.4s linear both;
+}
+@keyframes fotm-bank-check {
+  0%,
+  55% {
+    opacity: 0;
+    transform: none;
+  }
+  57%,
+  64% {
+    opacity: 1;
+    transform: none;
+  }
+  72%,
+  93% {
+    opacity: 1;
+    transform: translateX(128px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(128px);
+  }
+}
+.fotm-thump {
+  animation: fotm-thump 0.35s ease-in 3.3s 2 both;
+}
+@keyframes fotm-thump {
+  50% {
+    transform: translateY(60px);
+  }
+}
+.fotm-cashed {
+  animation: fotm-appear 0.1s 3.45s both;
+}
+@keyframes fotm-appear {
+  from {
+    opacity: 0;
+  }
+}
+.fotm-count {
+  animation: fotm-count 0.25s ease-out both;
+}
+@keyframes fotm-count {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.3);
+  }
+}
+.fotm-stack {
+  animation: fotm-stack 0.6s ease-in 5.6s both;
+}
+@keyframes fotm-stack {
+  80% {
+    opacity: 1;
+    transform: translateX(-130px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-130px);
+  }
+}
+.fotm-fly {
+  animation: fotm-fly 1.9s ease-out both;
+}
+@keyframes fotm-fly {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(var(--dx), var(--dy)) rotate(calc(var(--rot) / 2));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 1.4), calc(var(--dy) + 260px)) rotate(var(--rot));
+  }
+}
+
+/* ---------- 5. The filling station ---------- */
+/* Same walk and arm as at the bank: pay at 2.5s, the goods come across at 3.6-4.6s,
+   slide over at 5.6s, arm up at 6s. */
+.fotm-gas .fotm-walking .fotm-arm-a {
+  animation:
+    fotm-stride-b 0.6s linear var(--steps) both,
+    fotm-bank-arm 4.5s ease-in-out 2.2s forwards;
+}
+.fotm-gas-hop {
+  animation: fotm-hop 0.45s ease-out 6.1s 3 both;
+}
+.fotm-gas-cash {
+  animation: fotm-gas-cash 1.2s ease-in-out 2.5s both;
+}
+@keyframes fotm-gas-cash {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+    transform: translateX(150px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(150px);
+  }
+}
+
+/* ---------- 6. The stoop: nod, sip, puff, the box thumping, the sun going down ---------- */
+.fotm-bob {
+  animation: fotm-bob 0.5s ease-in-out infinite alternate both;
+}
+@keyframes fotm-bob {
+  to {
+    transform: translateY(3px);
+  }
+}
+.fotm-speaker {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-speaker 0.25s ease-out infinite alternate both;
+}
+@keyframes fotm-speaker {
+  to {
+    transform: scale(1.12);
+  }
+}
+.fotm-tune {
+  animation: fotm-tune 3s ease-out infinite both;
+}
+@keyframes fotm-tune {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20px, -110px) rotate(20deg);
+  }
+}
+.fotm-drink {
+  animation: fotm-drink 5s ease-in-out 1.2s infinite both;
+}
+@keyframes fotm-drink {
+  0%,
+  40%,
+  100% {
+    transform: rotate(-40deg);
+  }
+  52%,
+  72% {
+    transform: rotate(-118deg);
+  }
+}
+.fotm-ember {
+  fill: #ff7a1a;
+  animation: fotm-ember 1.4s ease-in-out infinite alternate;
+}
+@keyframes fotm-ember {
+  to {
+    fill: #ffd27a;
+  }
+}
+.fotm-puff {
+  fill: none;
+  stroke: #e8e2d6;
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-puff 3.6s ease-out infinite both;
+}
+@keyframes fotm-puff {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(36px, -130px) scale(2.6);
+  }
+}
+.fotm-sun-sets {
+  animation: fotm-sun-sets 12s linear both;
+}
+@keyframes fotm-sun-sets {
+  to {
+    transform: translateY(40px);
+  }
+}
+
+/* ---------- The end ---------- */
+.fotm-rain {
+  animation: fotm-rain 6s linear infinite both;
+}
+@keyframes fotm-rain {
+  to {
+    transform: translateY(580px) rotate(var(--rot));
+  }
+}
+/* Dark bottles and cigars on a dark background: a soft glow so they show up. */
+.fotm-glow {
+  filter: drop-shadow(0 0 4px rgb(255 233 168 / 70%));
+}
+.fotm-end-card {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: fotm-end-card 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes fotm-end-card {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-8deg);
+  }
+}
+
+/* No motion wanted: every scene shows its last frame, and the film doesn't flicker. */
+@media (prefers-reduced-motion: reduce) {
+  .fotm-stage *,
+  .fotm-stage::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .fotm-rain {
+    display: none;
+  }
+}

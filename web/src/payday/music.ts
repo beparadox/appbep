@@ -13,6 +13,6 @@ export const TRACK: {
   license?: { name: string; url: string };
 } | null = {
   src: '/first-of-the-month/life-of-riley.mp3',
-  credit: '“Life of Riley” by Kevin MacLeod (incompetech.com)',
-  license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+  credit: '',
+  license: { name: '', url: '' },
 };

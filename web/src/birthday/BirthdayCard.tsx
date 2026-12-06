@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -12,7 +13,7 @@ import Gallery from './Gallery';
 import SelfieReel from './SelfieReel';
 import { Music } from './music';
 import Slideshow from './Slideshow';
-import { cardBase, ordinal, validId, type CardData } from './types';
+import { cardBase, ordinal, validId, type CardData, type TextSlide } from './types';
 import './birthday.css';
 
 type Stage =
@@ -60,6 +61,8 @@ export default function BirthdayCard({ data, files }: Props = {}) {
   const [muted, setMuted] = useState(false);
   /** Bumped when the slideshow ends, to drop balloons from the ceiling. */
   const [drop, setDrop] = useState(0);
+  /** The show played to its end: with interlude.encore, the club song takes over. */
+  const [showDone, setShowDone] = useState(false);
   /** The show just played to the end, so the selfies follow on by themselves. */
   const [ending, setEnding] = useState(false);
   const music = useRef<Music | null>(null);
@@ -102,7 +105,13 @@ export default function BirthdayCard({ data, files }: Props = {}) {
   function open() {
     if (!card || stage !== 'envelope') return;
     if (card.music) {
-      music.current = new Music(base + card.music);
+      const club = card.interlude?.music;
+      music.current = new Music(
+        base + card.music,
+        club ? base + club : null,
+        card.interlude?.musicStart ?? 0,
+        !!card.interlude?.encore,
+      );
       music.current.start();
     }
     // One <video> for all the clips, started (and stopped) inside this tap so that
@@ -111,7 +120,11 @@ export default function BirthdayCard({ data, files }: Props = {}) {
     v.playsInline = true;
     v.setAttribute('playsinline', '');
     v.preload = 'auto';
-    const first = [...card.slides, ...(card.bonus?.slides ?? [])].find((s) => s.type === 'video');
+    const first = [
+      ...card.slides,
+      ...(card.interlude?.slides ?? []),
+      ...(card.bonus?.slides ?? []),
+    ].find((s) => s.type === 'video');
     if (first) {
       v.src = base + first.src;
       v.play().catch(() => {});
@@ -137,6 +150,8 @@ export default function BirthdayCard({ data, files }: Props = {}) {
   }
 
   function goTo(next: Stage) {
+    // With the encore, the card's song plays once, so watching again starts it over.
+    if (next === 'show' && card?.interlude?.encore) music.current?.rewind();
     setStage(next);
     setEnding(false);
     if (next === 'message' || next === 'hello') window.setTimeout(celebrate, 300);
@@ -144,7 +159,42 @@ export default function BirthdayCard({ data, files }: Props = {}) {
   }
 
   const bonusRound = card?.ending === 'bonusRound';
+  const party = THEME_PARTY[card?.theme ?? ''];
+
+  // Confetti in the theme's colours too.
+  useEffect(() => {
+    confetti.current?.setColors(party ?? null);
+  }, [party]);
+
+  /** The show: the card's slides, with the club interlude's partway through. */
+  const show = useMemo(() => {
+    if (!card) return { slides: [], club: null };
+    const club = card.interlude;
+    if (!club?.slides.length) return { slides: card.slides, club: null };
+    const at = Math.min(club.after, card.slides.length);
+    const seconds = club.textSeconds ?? 3;
+    const text = (t?: string | null): TextSlide[] =>
+      t ? [{ type: 'text', text: t, seconds }] : [];
+    const intro = text(club.intro);
+    const from = at + intro.length;
+    return {
+      slides: [
+        ...card.slides.slice(0, at),
+        ...intro,
+        ...club.slides,
+        ...text(club.outro),
+        ...card.slides.slice(at),
+      ],
+      club: {
+        from,
+        to: from + club.slides.length,
+        seconds: club.seconds ?? card.photoSeconds,
+        title: club.title,
+      },
+    };
+  }, [card]);
   const finished = useCallback(() => {
+    setShowDone(true);
     if (bonusRound) {
       goTo('cheer');
       setDrop((d) => d + 1);
@@ -154,6 +204,12 @@ export default function BirthdayCard({ data, files }: Props = {}) {
     setDrop((d) => d + 1);
     setEnding(true);
   }, [bonusRound]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The encore: once the show has played to its end, the club song comes back. This runs
+  // after the slideshow's own clean-up (which goes back to the card's song) as it closes.
+  useEffect(() => {
+    if (showDone && stage !== 'show' && card?.interlude?.encore) music.current?.club(true);
+  }, [showDone, stage, card]);
 
   // The 'bonusRound' ending moves along by itself: cheer → get ready → the bonus round.
   useEffect(() => {
@@ -198,7 +254,7 @@ export default function BirthdayCard({ data, files }: Props = {}) {
     <>
       <title>A birthday card for you 🎂</title>
       <meta name="robots" content="noindex, nofollow" />
-      <meta name="theme-color" content={card?.theme === 'blue' ? '#0b1838' : '#1b1035'} />
+      <meta name="theme-color" content={THEME_COLOR[card?.theme ?? ''] ?? '#1b1035'} />
     </>
   );
 
@@ -213,7 +269,9 @@ export default function BirthdayCard({ data, files }: Props = {}) {
 
   const name = card?.name ?? '';
   return (
-    <main className={`bd bd-stage-${stage}${card?.theme === 'blue' ? ' bd-theme-blue' : ''}`}>
+    <main
+      className={`bd bd-stage-${stage}${card?.theme && card.theme in THEME_COLOR ? ` bd-theme-${card.theme}` : ''}`}
+    >
       {head}
       <div className="bd-sky" aria-hidden="true">
         {Array.from({ length: 14 }, (_, n) => (
@@ -247,7 +305,7 @@ export default function BirthdayCard({ data, files }: Props = {}) {
       {stage === 'hello' && card && (
         <section className="bd-hello">
           {muteButton && <div className="bd-corner">{muteButton}</div>}
-          <Balloons onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)} />
+          <Balloons colors={party} onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)} />
           <h1 className="bd-title">
             <span className="bd-happy">Happy</span>
             {card.age != null && <span className="bd-age">{ordinal(card.age)}</span>}
@@ -277,9 +335,10 @@ export default function BirthdayCard({ data, files }: Props = {}) {
 
       {stage === 'show' && card && video.current && (
         <Slideshow
-          slides={card.slides}
+          slides={show.slides}
           base={base}
           photoSeconds={card.photoSeconds}
+          club={show.club}
           music={music.current}
           video={video.current}
           extra={muteButton}
@@ -292,9 +351,15 @@ export default function BirthdayCard({ data, files }: Props = {}) {
         <section className="bd-center bd-message-stage">
           {muteButton && <div className="bd-corner">{muteButton}</div>}
           {/* The 'bonusRound' ending stops here: balloons float up around the message, to pop. */}
-          {bonusRound && <Balloons onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)} />}
+          {bonusRound && (
+            <Balloons colors={party} onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)} />
+          )}
           {drop > 0 && (
-            <BalloonDrop key={drop} onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)} />
+            <BalloonDrop
+              key={drop}
+              colors={party}
+              onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)}
+            />
           )}
           <article className="bd-paper">
             <h2>Dear {name},</h2>
@@ -310,6 +375,7 @@ export default function BirthdayCard({ data, files }: Props = {}) {
             )}
           </article>
           {card.musicCredit && <p className="bd-credit">{card.musicCredit}</p>}
+          {card.interlude?.musicCredit && <p className="bd-credit">{card.interlude.musicCredit}</p>}
           <div className="bd-actions">
             {card.slides.length > 0 && (
               <button type="button" className="bd-pill" onClick={() => goTo('show')}>
@@ -333,7 +399,11 @@ export default function BirthdayCard({ data, files }: Props = {}) {
         <section className="bd-center bd-cheer">
           {muteButton && <div className="bd-corner">{muteButton}</div>}
           {drop > 0 && (
-            <BalloonDrop key={drop} onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)} />
+            <BalloonDrop
+              key={drop}
+              colors={party}
+              onPop={(x, y) => confetti.current?.burst(x, y, 35, 2)}
+            />
           )}
           <h1 className="bd-title">
             <span className="bd-happy">Happy</span>
@@ -384,8 +454,27 @@ export default function BirthdayCard({ data, files }: Props = {}) {
 
 const BALLOON_COLORS = ['#ff5fa2', '#ffd166', '#4fd1c5', '#9b7bff', '#ff8a5b', '#7ee081'];
 
+/** The phone's address-bar colour, for each theme but the default (pink). */
+const THEME_COLOR: Record<string, string> = {
+  blue: '#0b1838',
+  dark: '#05060b',
+  varsity: '#0b0907',
+};
+
+/** Balloons and confetti in a theme's own colours (the default mix if not listed). */
+const THEME_PARTY: Record<string, string[]> = {
+  // Black and gold with cream and crimson.
+  varsity: ['#d4a72c', '#a6192e', '#f3ead7', '#1d1a17', '#f0c75e', '#c8102e'],
+};
+
 /** Balloons drifting up the screen. Tap one and it pops; another comes along later. */
-function Balloons({ onPop }: { onPop: (x: number, y: number) => void }) {
+function Balloons({
+  onPop,
+  colors = BALLOON_COLORS,
+}: {
+  onPop: (x: number, y: number) => void;
+  colors?: string[];
+}) {
   const [gen, setGen] = useState(() => BALLOON_COLORS.map(() => 0).concat([0, 0, 0]));
   const [popped, setPopped] = useState<Set<number>>(new Set());
 
@@ -420,7 +509,7 @@ function Balloons({ onPop }: { onPop: (x: number, y: number) => void }) {
                 '--dur': `${9 + ((n * 7) % 6)}s`,
                 '--delay': `${-((n * 1.7) % 9)}s`,
                 '--sway': `${n % 2 ? 14 : -14}px`,
-                '--c': BALLOON_COLORS[n % BALLOON_COLORS.length],
+                '--c': colors[n % colors.length],
               } as CSSProperties
             }
           />
@@ -431,7 +520,13 @@ function Balloons({ onPop }: { onPop: (x: number, y: number) => void }) {
 }
 
 /** The end of the show: a ceiling's worth of balloons tumbling down past the message. */
-function BalloonDrop({ onPop }: { onPop: (x: number, y: number) => void }) {
+function BalloonDrop({
+  onPop,
+  colors = BALLOON_COLORS,
+}: {
+  onPop: (x: number, y: number) => void;
+  colors?: string[];
+}) {
   const count = 26;
   const [gone, setGone] = useState<Set<number>>(new Set());
   const remove = (n: number) => setGone((s) => new Set(s).add(n));
@@ -461,7 +556,7 @@ function BalloonDrop({ onPop }: { onPop: (x: number, y: number) => void }) {
                 '--sway': `${(n % 2 ? 1 : -1) * (10 + ((n * 5) % 20))}px`,
                 '--tilt': `${((n * 17) % 30) - 15}deg`,
                 '--size': `${0.8 + ((n * 7) % 5) * 0.1}`,
-                '--c': BALLOON_COLORS[n % BALLOON_COLORS.length],
+                '--c': colors[n % colors.length],
               } as CSSProperties
             }
           />
@@ -480,6 +575,7 @@ function Countdown({ from, onDone }: { from: number; onDone: () => void }) {
   }, [n, onDone]);
   return (
     <div className="bd-countdown" aria-live="polite">
+      <small>Bonus round in</small>
       <span key={n}>{n}</span>
     </div>
   );

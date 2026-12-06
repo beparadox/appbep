@@ -19,10 +19,27 @@ changed. card.config.json (private, never committed):
     "bonusLink": "Text of the link to the bonus gallery",
     "bonusTitle": "Words on the bonus round's opening card",  # optional; bonusLink if missing
     "bonusSeconds": 1,            # optional: each bonus photo's time on screen (0.33 if missing)
+    "photoSeconds": 1.95,         # optional: each main photo's time, over the picker's setting
+                                  # (e.g. to fit the show inside its song)
     "crop": {"PXL_....jpg": [0.16, 0.37, 0.48, 0.245]},  # optional: keep only part of a photo
                                   # (left, top, width, height, as fractions of the upright photo)
+    "blur": {"PXL_....jpg": [[0.73, 0.82, 0.06, 0.07]]},  # optional: blur parts of a photo
+                                  # (e.g. a licence plate; boxes as for crop, of the uncropped photo)
     "theme": "blue",              # optional; pink if missing
     "ending": "bonusRound",       # optional: what follows the show (see web/src/birthday/types.ts)
+    "interlude": {                # optional: the club interlude, made of the picker's "club" list
+      "music": "/path/to/club-song",  # its own song, crossfaded in and out (the card's if missing)
+      "musicCredit": "Music: ...",
+      "musicStart": 30,           # optional: start the club song this many seconds in (at the drop)
+      "title": "Words flashed up as it starts",  # optional
+      "seconds": 1,               # optional: each photo's time on screen (the card's if missing)
+      "after": 40,                # optional: how many slides come before it (half if missing)
+      "encore": true,             # optional: the club song comes back (from musicStart) when the
+                                  # show ends, through the message and the bonus round
+      "intro": "We now interrupt…",   # optional: a text screen before the club photos, music hushed
+      "outro": "Now back to…",        # optional: and one after them
+      "textSeconds": 3            # optional: how long each text screen shows (3 if missing)
+    },
     "music": "/path/to/song",     # or null
     "musicCredit": "Music: ...",  # shown small on the card, for songs that ask to be credited
     "localOnly": true             # true while the card has anything that mustn't be uploaded
@@ -39,7 +56,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 from pillow_heif import register_heif_opener
 
 register_heif_opener()
@@ -61,12 +78,19 @@ def name_for(card_id: str, *parts) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:12]
 
 
-def photo(src: Path, turn: int, out: Path, stem: str, crop: list[float] | None = None) -> dict:
+def photo(src: Path, turn: int, out: Path, stem: str, crop: list[float] | None = None,
+          blur: list[list[float]] | None = None) -> dict:
     target = out / f"{stem}.jpg"
     with Image.open(src) as raw:
         img = ImageOps.exif_transpose(raw).convert("RGB")
     if turn:
         img = img.rotate(-turn, expand=True)  # PIL turns counter-clockwise; ours: + = clockwise
+    for x, y, w, h in blur or []:
+        W, H = img.size
+        box = (round(x * W), round(y * H), round((x + w) * W), round((y + h) * H))
+        # Blurred hard enough that nothing in it can be read.
+        radius = max(8, (box[3] - box[1]) // 4)
+        img.paste(img.crop(box).filter(ImageFilter.GaussianBlur(radius)), box)
     if crop:
         x, y, w, h = crop
         W, H = img.size
@@ -211,6 +235,7 @@ def main() -> None:
     media = {m["id"]: m for m in json.loads((card / "picker" / "manifest.json").read_text())["items"]}
     rotate = picks.get("rotate", {})
     crops = config.get("crop", {})
+    blurs = config.get("blur", {})
     out = card / "out" / card_id
     out.mkdir(parents=True, exist_ok=True)
 
@@ -220,7 +245,9 @@ def main() -> None:
         turn = int(rotate.get(item["src"], 0))
         if item["type"] == "photo":
             crop = crops.get(m["file"])
-            return photo(src, turn, out, name_for(card_id, m["file"], turn, *([crop] if crop else [])), crop)
+            blur = blurs.get(m["file"])
+            extra = ([crop] if crop else []) + ([["blur", blur]] if blur else [])
+            return photo(src, turn, out, name_for(card_id, m["file"], turn, *extra), crop, blur)
         stem = name_for(card_id, m["file"], turn, item["start"], item["end"], item.get("sound"))
         return clip(src, item, turn, bool(m.get("audio")), out, stem)
 
@@ -236,8 +263,9 @@ def main() -> None:
         ])
         return joined(parts, out, stem)
 
-    slides, bonus = [], []
-    lists = [(slides, groups(picks["items"])), (bonus, groups(picks.get("bonus", [])))]
+    slides, bonus, club = [], [], []
+    lists = [(slides, groups(picks["items"])), (bonus, groups(picks.get("bonus", []))),
+             (club, groups(picks.get("club", [])))]
     total = sum(len(items) for _, items in lists)
     done = 0
     for target, items in lists:
@@ -252,13 +280,35 @@ def main() -> None:
         src = Path(config["music"]).expanduser()
         music_name = music(src, out, name_for(card_id, "music", str(src)))
 
+    interlude = None
+    if club:
+        settings = config.get("interlude") or {}
+        club_music = None
+        if settings.get("music"):
+            src = Path(settings["music"]).expanduser()
+            club_music = music(src, out, name_for(card_id, "music", str(src)))
+        after = settings.get("after")
+        interlude = {
+            "music": club_music,
+            "musicCredit": settings.get("musicCredit") if club_music else None,
+            "musicStart": settings.get("musicStart") if club_music else None,
+            "title": settings.get("title"),
+            "seconds": settings.get("seconds"),
+            "after": min(len(slides), int(after)) if after is not None else len(slides) // 2,
+            "encore": bool(settings.get("encore")) and club_music is not None,
+            "intro": settings.get("intro"),
+            "outro": settings.get("outro"),
+            "textSeconds": settings.get("textSeconds"),
+            "slides": club,
+        }
+
     data = {
         "version": 1,
         "name": config.get("name", ""),
         "age": config.get("age"),
         "from": config.get("from", ""),
         "message": paragraphs(config.get("message", "")),
-        "photoSeconds": picks.get("photoSeconds", 2),
+        "photoSeconds": config.get("photoSeconds") or picks.get("photoSeconds", 2),
         "music": music_name,
         "musicCredit": config.get("musicCredit") if music_name else None,
         "slides": slides,
@@ -268,21 +318,22 @@ def main() -> None:
             "seconds": config.get("bonusSeconds"),
             "slides": bonus,
         } if bonus else None,
+        "interlude": interlude,
         "theme": config.get("theme"),
         "ending": config.get("ending"),
     }
     (out / "card.json").write_text(json.dumps(data, ensure_ascii=False))
 
     # Clear out files from earlier builds that the card no longer uses.
-    used = {"card.json", music_name}
-    for s in slides + bonus:
+    used = {"card.json", music_name, interlude and interlude["music"]}
+    for s in slides + bonus + club:
         used.update({s["src"], s.get("poster")})
     for f in out.iterdir():
         if f.name not in used:
             f.unlink()
 
     size = sum(f.stat().st_size for f in out.iterdir()) / 1e6
-    print(f"{len(slides)} slides, {len(bonus)} bonus, {size:.1f} MB -> {out}")
+    print(f"{len(slides)} slides, {len(bonus)} bonus, {len(club)} club, {size:.1f} MB -> {out}")
     print(f"Local preview: http://localhost:5173/birthday/{card_id}  (npm run dev with CARDS_DIR={card / 'out'})")
     if config.get("localOnly"):
         print("localOnly is set: this card must NOT be uploaded until that's cleared.")

@@ -15,6 +15,9 @@ into <card>/originals/, read-only, leaving the loose ones where they are. That's
 adding to a card by dropping files in its folder; the picker's "Look for new photos"
 button runs it. Re-running only does the files it hasn't done before.
 
+It also copies new ones from any folders card.config.json lists in "source" (a path or a
+list of paths), e.g. a shared folder people upload to. Those folders are only read.
+
 Card folders hold private photos: keep them outside the repo.
 """
 
@@ -152,17 +155,39 @@ def do_video(src: Path, id_: str, out: Path) -> dict:
     }
 
 
+def sources(card: Path) -> list[Path]:
+    """
+    Where new photos come from: the card folder itself, and any folders card.config.json
+    names in "source" (e.g. a shared pCloud folder people upload to). Those are only read.
+    """
+    dirs = [card]
+    try:
+        extra = json.loads((card / "card.config.json").read_text()).get("source") or []
+    except (OSError, ValueError):
+        extra = []
+    for d in [extra] if isinstance(extra, str) else extra:
+        path = Path(d).expanduser()
+        if path.is_dir():
+            dirs.append(path)
+        else:
+            print(f"Source folder not found, skipped: {path}", file=sys.stderr)
+    return dirs
+
+
 def take_new(card: Path, originals: Path) -> None:
-    """Copy photos and videos loose in the card folder into originals/, read-only."""
+    """Copy new photos and videos (loose in the card folder, or in a source folder) into originals/, read-only."""
     originals.mkdir(exist_ok=True)
-    new = [p for p in sorted(card.iterdir())
-           if p.is_file() and kind_of(p) and not (originals / p.name).exists()]
+    new: dict[str, Path] = {}
+    for folder in sources(card):
+        for p in sorted(folder.iterdir()):
+            if p.is_file() and kind_of(p) and not (originals / p.name).exists():
+                new.setdefault(p.name, p)
     if not new:
-        print("No new files in the card folder.")
+        print("No new files.")
         return
     originals.chmod(originals.stat().st_mode | 0o200)  # writable while copying in
-    for p in new:
-        target = originals / p.name
+    for name, p in new.items():
+        target = originals / name
         shutil.copy2(p, target)
         target.chmod(0o444)
     print(f"Copied {len(new)} new file{'s' if len(new) != 1 else ''} into originals/.")

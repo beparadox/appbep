@@ -41,11 +41,13 @@
           <button type="button" data-filter="video" aria-pressed="false">Videos</button>
           <button type="button" data-filter="picked" aria-pressed="false">On the card</button>
           <button type="button" data-filter="bonus" aria-pressed="false">In the bonus</button>
+          <button type="button" data-filter="club" aria-pressed="false">In the club</button>
           <button type="button" data-filter="unpicked" aria-pressed="false">Not yet</button>
         </div>
         <p class="hint">
-          Tick <b>card</b> to put a photo or video in the slideshow, or <b>bonus</b> for the bonus
-          round. Click a picture to see it big, turn it, or choose which parts of a video to use.
+          Tick <b>card</b> to put a photo or video in the slideshow, <b>bonus</b> for the bonus
+          round, or <b>club</b> for the club interlude halfway through. Click a picture to see it
+          big, turn it, or choose which parts of a video to use.
         </p>
         <div id="grid"></div>
       </section>
@@ -58,8 +60,12 @@
           <button type="button" data-list="bonus" aria-pressed="false">
             Bonus round <span></span>
           </button>
+          <button type="button" data-list="club" aria-pressed="false">Club <span></span></button>
         </div>
-        <p class="hint">Drag to reorder, or use ↑ ↓.</p>
+        <p class="hint">
+          Drag to reorder (hold near the top or bottom edge to scroll), use the arrows, or click a
+          number and type where it should go.
+        </p>
         <ol id="seq"></ol>
       </aside>
     </main>

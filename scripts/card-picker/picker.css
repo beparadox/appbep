@@ -6,6 +6,7 @@
   --muted: #a9b6c8;
   --pick: #ffcc33;
   --bonus: #ff6fb5;
+  --club: #3ee8ff;
   --danger: #ff7a7a;
   color-scheme: dark;
 }
@@ -129,6 +130,12 @@ button[aria-pressed='true'] {
 .tile .use .bonus-check input {
   accent-color: var(--bonus);
 }
+.tile .use .club-check input {
+  accent-color: var(--club);
+}
+.tile.in-club {
+  box-shadow: inset 0 -4px 0 var(--club);
+}
 .tabs {
   display: flex;
   gap: 0.4rem;
@@ -137,6 +144,12 @@ button[aria-pressed='true'] {
 .bonus-btn[aria-pressed='true'] {
   background: var(--bonus);
   border-color: var(--bonus);
+}
+.tabs [data-list='club'][aria-pressed='true'],
+.club-btn[aria-pressed='true'] {
+  background: var(--club);
+  border-color: var(--club);
+  color: #102030;
 }
 .panel .big + .big {
   margin-top: 0.5rem;
@@ -230,7 +243,7 @@ button[aria-pressed='true'] {
 }
 #seq li {
   display: grid;
-  grid-template-columns: 1.8rem 52px 1fr auto;
+  grid-template-columns: auto 52px 1fr auto;
   gap: 0.5rem;
   align-items: center;
   padding: 0.3rem;
@@ -244,8 +257,21 @@ button[aria-pressed='true'] {
   box-shadow: inset 0 -3px 0 var(--pick);
 }
 #seq .n {
+  padding: 0.1rem 0.2rem;
   color: var(--muted);
   text-align: right;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: text;
+}
+#seq .n:hover {
+  border-color: var(--line);
+  color: var(--text);
+}
+#seq .n-input {
+  width: 3.2rem;
+  padding: 0.1rem 0.2rem;
 }
 #seq img {
   width: 52px;

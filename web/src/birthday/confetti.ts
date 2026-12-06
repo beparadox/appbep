@@ -19,6 +19,8 @@ interface Piece {
 
 export interface Confetti {
   burst(x: number, y: number, count?: number, spread?: number): void;
+  /** The card's own colours (the theme's), in place of the default mix. */
+  setColors(colors: string[] | null): void;
   stop(): void;
 }
 
@@ -28,6 +30,7 @@ export function makeConfetti(canvas: HTMLCanvasElement): Confetti {
   let raf = 0;
   let last = 0;
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let colors = COLORS;
 
   function fit() {
     const dpr = window.devicePixelRatio || 1;
@@ -68,6 +71,9 @@ export function makeConfetti(canvas: HTMLCanvasElement): Confetti {
   }
 
   return {
+    setColors(next) {
+      colors = next?.length ? next : COLORS;
+    },
     burst(x, y, count = 80, spread = 1) {
       const n = calm ? Math.round(count / 4) : count;
       for (let i = 0; i < n; i++) {
@@ -81,7 +87,7 @@ export function makeConfetti(canvas: HTMLCanvasElement): Confetti {
           spin: (Math.random() - 0.5) * 12,
           angle: Math.random() * Math.PI,
           size: 6 + Math.random() * 7,
-          color: COLORS[i % COLORS.length],
+          color: colors[i % colors.length],
           life: 2 + Math.random() * 1.5,
         });
       }

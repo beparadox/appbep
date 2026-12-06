@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type TouchEvent,
+} from 'react';
 import type { Music } from './music';
-import type { Slide } from './types';
+import type { ShowSlide } from './types';
 
 interface Props {
-  slides: Slide[];
+  slides: ShowSlide[];
   base: string;
   photoSeconds: number;
+  /**
+   * The club interlude: slides[from] up to (not including) slides[to] play to the club song,
+   * each photo for `seconds`, under sweeping lights, and `title` flashes up as it starts.
+   */
+  club?: { from: number; to: number; seconds: number; title?: string | null } | null;
   music: Music | null;
   /**
    * One <video> element for every clip. It was started inside the tap that opened the
@@ -30,6 +43,7 @@ export default function Slideshow({
   slides,
   base,
   photoSeconds,
+  club,
   music,
   video,
   extra,
@@ -45,6 +59,16 @@ export default function Slideshow({
   const chromeTimer = useRef(0);
   const touchX = useRef<number | null>(null);
   const slide = slides[i];
+  const inClub = !!club && i >= club.from && i < club.to;
+  const seconds = inClub ? club.seconds : photoSeconds;
+
+  // The club song plays while the interlude does, and the card's song again after (or
+  // when the show is closed). Both hush for a text screen.
+  const hushed = slide?.type === 'text';
+  useEffect(() => {
+    music?.set(inClub, hushed);
+  }, [music, inClub, hushed]);
+  useEffect(() => () => music?.club(false), [music]);
 
   const go = useCallback(
     (n: number) => {
@@ -78,18 +102,18 @@ export default function Slideshow({
     return () => clearTimeout(t);
   }, [prev, i]);
 
-  // Photos move on by themselves.
+  // Photos and text screens move on by themselves.
   useEffect(() => {
-    if (slide?.type !== 'photo' || paused) return;
-    const t = setTimeout(() => go(i + 1), photoSeconds * 1000);
+    if (!slide || slide.type === 'video' || paused) return;
+    const t = setTimeout(() => go(i + 1), (slide.type === 'text' ? slide.seconds : seconds) * 1000);
     return () => clearTimeout(t);
-  }, [slide, paused, i, photoSeconds, go]);
+  }, [slide, paused, i, seconds, go]);
 
   // Load the next few photos ahead of time.
   useEffect(() => {
     for (const s of slides.slice(i + 1, i + 4)) {
       if (s.type === 'photo') new Image().src = base + s.src;
-      else new Image().src = base + s.poster;
+      else if (s.type === 'video') new Image().src = base + s.poster;
     }
   }, [i, slides, base]);
 
@@ -175,11 +199,18 @@ export default function Slideshow({
       onTouchEnd={touchEnd}
     >
       {prev != null && slides[prev] && (
-        <SlideView key={`s${prev}`} slide={slides[prev]} base={base} seconds={photoSeconds} />
+        <SlideView key={`s${prev}`} slide={slides[prev]} base={base} seconds={seconds} />
       )}
-      <SlideView key={`s${i}`} slide={slide} base={base} seconds={photoSeconds} entering>
+      <SlideView key={`s${i}`} slide={slide} base={base} seconds={seconds} entering>
         {slide.type === 'video' && <div ref={host} className="bd-video-host" />}
       </SlideView>
+
+      {inClub && <ClubLights />}
+      {club?.title && i === club.from && (
+        <div className="bd-club-title" aria-live="polite">
+          {club.title}
+        </div>
+      )}
 
       {tapForSound && (
         <button
@@ -225,6 +256,29 @@ export default function Slideshow({
   );
 }
 
+const CLUB_COLORS = ['#22d3ee', '#e879f9', '#a3e635', '#facc15', '#f43f5e'];
+
+/** Coloured beams sweeping back and forth over the club interlude. */
+function ClubLights() {
+  return (
+    <div className="bd-club-lights" aria-hidden="true">
+      {CLUB_COLORS.map((c, n) => (
+        <span
+          key={c}
+          style={
+            {
+              '--c': c,
+              '--dur': `${1.6 + n * 0.45}s`,
+              '--delay': `${-n * 0.7}s`,
+              left: `${10 + n * 20}%`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 /** One slide: a blurred copy filling the screen behind the whole picture. */
 function SlideView({
   slide,
@@ -233,12 +287,19 @@ function SlideView({
   entering,
   children,
 }: {
-  slide: Slide;
+  slide: ShowSlide;
   base: string;
   seconds: number;
   entering?: boolean;
   children?: ReactNode;
 }) {
+  if (slide.type === 'text') {
+    return (
+      <div className={`bd-slide bd-bulletin${entering ? ' bd-slide-in' : ''}`}>
+        <p className="bd-bulletin-text">{slide.text}</p>
+      </div>
+    );
+  }
   const still = base + (slide.type === 'photo' ? slide.src : slide.poster);
   return (
     <div className={`bd-slide${entering ? ' bd-slide-in' : ''}`}>

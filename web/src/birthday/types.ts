@@ -23,6 +23,19 @@ export interface VideoSlide {
 
 export type Slide = PhotoSlide | VideoSlide;
 
+/**
+ * Words on a screen of their own, with the music hushed: the club interlude's "we now
+ * interrupt…" and "now back to…". Made by the card from its interlude, not in card.json.
+ */
+export interface TextSlide {
+  type: 'text';
+  text: string;
+  seconds: number;
+}
+
+/** What the slideshow plays: the card's slides, and the interlude's text screens. */
+export type ShowSlide = Slide | TextSlide;
+
 export interface CardData {
   version: 1;
   name: string;
@@ -46,8 +59,37 @@ export interface CardData {
     seconds?: number | null;
     slides: Slide[];
   } | null;
-  /** The colours: pink (the default) or blue. */
-  theme?: 'pink' | 'blue' | null;
+  /**
+   * The club interlude: its photos and clips play partway through the show, after the
+   * first `after` slides, to their own song (crossfaded in and out), with lights sweeping
+   * over them, starting each time from musicStart. title flashes up as it starts; seconds is each photo's time on screen
+   * (photoSeconds if not given).
+   */
+  interlude?: {
+    music: string | null;
+    musicCredit?: string | null;
+    /** Where the club song starts, in seconds (its beginning if not given). */
+    musicStart?: number | null;
+    title?: string | null;
+    seconds?: number | null;
+    after: number;
+    /**
+     * The club song comes back (from musicStart) when the show plays to its end, and plays
+     * on through the message and the bonus round. Closing the show early doesn't bring it.
+     */
+    encore?: boolean | null;
+    /** Text screens before and after the club photos, with the music hushed. */
+    intro?: string | null;
+    outro?: string | null;
+    /** How long each text screen shows (3 seconds if not given). */
+    textSeconds?: number | null;
+    slides: Slide[];
+  } | null;
+  /**
+   * The colours: pink (the default), blue, dark (black with neon) or varsity (black and
+   * gold with cream and crimson).
+   */
+  theme?: 'pink' | 'blue' | 'dark' | 'varsity' | null;
   /**
    * What follows the show. 'message' (the default): the message with balloons dropping,
    * a countdown, then the bonus round. 'bonusRound': "Happy Birthday <name>!" with

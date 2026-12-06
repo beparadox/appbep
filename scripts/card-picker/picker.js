@@ -12,6 +12,8 @@
  *                                    // joinNext: made into one video with the clip after it
  *   ],
  *   bonus: [ ...same as items ],              // the bonus round: after the show, and a gallery
+ *   club: [ ...same as items ],               // the club interlude: halfway through the show,
+ *                                             // to its own music
  *   rotate: { [src]: degrees },               // turn a photo or video; -90 = a quarter turn left
  * }
  */
@@ -22,9 +24,9 @@ const $ = (sel) => document.querySelector(sel);
 let media = [];
 /** @type {Map<string, any>} */
 let byId = new Map();
-let picks = { version: 1, photoSeconds: 2, items: [], bonus: [], rotate: {} };
+let picks = { version: 1, photoSeconds: 2, items: [], bonus: [], club: [], rotate: {} };
 let filter = 'all';
-/** Which list the right-hand panel shows: the card ('items') or the bonus round. */
+/** Which list the right-hand panel shows: the card ('items'), the bonus round or the club interlude. */
 let showing = 'items';
 
 // ---------- Small helpers ----------
@@ -47,6 +49,9 @@ function when(item) {
 }
 const isPicked = (id, list = 'items') => picks[list].some((p) => p.src === id);
 const inBonus = (id) => isPicked(id, 'bonus');
+const inClub = (id) => isPicked(id, 'club');
+/** Where each list is, in words. */
+const WHERE = { items: 'on the card', bonus: 'in the bonus round', club: 'in the club interlude' };
 const turn = (id) => picks.rotate[id] ?? 0;
 /** Cropped photos: manifest id -> { view, thumb } (data URLs, already turned and cropped). */
 const cropped = new Map();
@@ -183,22 +188,20 @@ function insertByDate(item, list = 'items') {
   else picks[list].splice(at, 0, item);
 }
 
-function setBonus(m, on) {
-  if (on === inBonus(m.id)) return;
+/** Put m in, or take it out of, the bonus round or the club interlude. */
+function setIn(list, m, on) {
+  if (on === isPicked(m.id, list)) return;
   if (on) {
-    insertByDate(
-      m.kind === 'photo' ? { key: m.id, type: 'photo', src: m.id } : wholeClip(m),
-      'bonus',
-    );
+    insertByDate(m.kind === 'photo' ? { key: m.id, type: 'photo', src: m.id } : wholeClip(m), list);
   } else {
-    const clips = clipsOf(m.id, 'bonus');
+    const clips = clipsOf(m.id, list);
     if (
       clips.length > 1 &&
-      !confirm(`Take all ${clips.length} sections of this video out of the bonus?`)
+      !confirm(`Take all ${clips.length} sections of this video out of ${WHERE[list].slice(3)}?`)
     ) {
       return;
     }
-    picks.bonus = picks.bonus.filter((p) => p.src !== m.id);
+    picks[list] = picks[list].filter((p) => p.src !== m.id);
   }
   changed();
 }
@@ -246,9 +249,18 @@ function move(from, to) {
   changed();
 }
 
-function runtime() {
+/** How long bonus and club photos show, from card.config.json (null: the defaults). */
+let timing = { bonusSeconds: null, clubSeconds: null };
+
+/** How long a list plays, in seconds: its photos at their speed, its clips in full. */
+function runtime(list = 'items') {
+  const photo = {
+    items: picks.photoSeconds,
+    club: timing.clubSeconds ?? picks.photoSeconds,
+    bonus: timing.bonusSeconds ?? 0.33, // the card's own default (Gallery.tsx FLIP_MS)
+  }[list];
   let s = 0;
-  for (const p of picks.items) s += p.type === 'photo' ? picks.photoSeconds : p.end - p.start;
+  for (const p of picks[list]) s += p.type === 'photo' ? photo : p.end - p.start;
   return s;
 }
 
@@ -275,21 +287,26 @@ function buildGrid() {
     });
     const bonus = el('input', {
       type: 'checkbox',
-      onchange: (e) => setBonus(m, e.target.checked),
+      onchange: (e) => setIn('bonus', m, e.target.checked),
+    });
+    const club = el('input', {
+      type: 'checkbox',
+      onchange: (e) => setIn('club', m, e.target.checked),
     });
     const tile = el(
       'div',
       { class: 'tile' },
       el(
         'button',
-        { type: 'button', class: 'open', title: 'See it big', onclick: () => openViewer(m.id) },
+        { type: 'button', class: 'open', title: m.file, onclick: () => openViewer(m.id) },
         el('img', { src: thumbUrl(m), alt: '', loading: 'lazy' }),
       ),
       el(
         'span',
         { class: 'use' },
         el('label', {}, check, 'card'),
-        bonus ? el('label', { class: 'bonus-check' }, bonus, 'bonus') : null,
+        el('label', { class: 'bonus-check' }, bonus, 'bonus'),
+        el('label', { class: 'club-check' }, club, 'club'),
       ),
       el('span', { class: 'when', textContent: when(m) }),
       m.kind === 'video' ? el('span', { class: 'badge' }) : null,
@@ -298,6 +315,7 @@ function buildGrid() {
       tile,
       check,
       bonus,
+      club,
       img: tile.querySelector('img'),
       badge: tile.querySelector('.badge'),
     });
@@ -310,21 +328,25 @@ function renderGrid() {
     const t = tiles.get(m.id);
     const onCard = isPicked(m.id);
     const extra = inBonus(m.id);
-    const picked = onCard || extra;
+    const club = inClub(m.id);
+    const picked = onCard || extra || club;
     t.tile.classList.toggle('picked', onCard);
     t.tile.classList.toggle('in-bonus', extra);
+    t.tile.classList.toggle('in-club', club);
     t.check.checked = onCard;
-    if (t.bonus) t.bonus.checked = extra;
+    t.bonus.checked = extra;
+    t.club.checked = club;
     t.img.style.transform = turned(m.id);
     const show =
       filter === 'all' ||
       filter === m.kind ||
       (filter === 'bonus' && extra) ||
+      (filter === 'club' && club) ||
       (filter === 'picked' && onCard) ||
       (filter === 'unpicked' && !picked);
     t.tile.hidden = !show;
     if (t.badge) {
-      const n = clipsOf(m.id).length + clipsOf(m.id, 'bonus').length;
+      const n = clipsOf(m.id).length + clipsOf(m.id, 'bonus').length + clipsOf(m.id, 'club').length;
       t.badge.textContent = `▶ ${shortClock(m.duration)}` + (n > 1 ? ` · ${n} parts` : '');
     }
   }
@@ -340,6 +362,73 @@ function renderGrid() {
 
 let dragFrom = -1;
 
+/**
+ * Click a row's number, type where it should go, Enter: it moves there. Escape or
+ * clicking away leaves it where it is.
+ */
+function askPosition(button, from, count) {
+  const input = el('input', {
+    type: 'number',
+    class: 'n-input',
+    min: '1',
+    max: String(count),
+    value: String(from + 1),
+    'aria-label': `Move to position (1 to ${count})`,
+  });
+  let done = false;
+  const finish = (go) => {
+    if (done) return;
+    done = true;
+    const to = Math.round(Number(input.value)) - 1;
+    if (go && Number.isFinite(to)) move(from, Math.max(0, Math.min(count - 1, to)));
+    else input.replaceWith(button);
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(false));
+  button.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
+/**
+ * While dragging, holding near the top or bottom of the list scrolls it (faster the
+ * nearer the edge), so a row can be dragged any distance.
+ */
+const EDGE = 70;
+let scrollSpeed = 0;
+let scrollFrame = 0;
+
+function autoScroll(e) {
+  if (dragFrom < 0) return;
+  const box = $('.sequence');
+  const r = box.getBoundingClientRect();
+  const top = Math.max(r.top, 0);
+  const bottom = Math.min(r.bottom, window.innerHeight);
+  if (e.clientY < top + EDGE) scrollSpeed = -Math.ceil((top + EDGE - e.clientY) / 4);
+  else if (e.clientY > bottom - EDGE) scrollSpeed = Math.ceil((e.clientY - (bottom - EDGE)) / 4);
+  else scrollSpeed = 0;
+  if (scrollSpeed && !scrollFrame) {
+    const step = () => {
+      if (!scrollSpeed || dragFrom < 0) return stopAutoScroll();
+      box.scrollTop += scrollSpeed;
+      scrollFrame = requestAnimationFrame(step);
+    };
+    scrollFrame = requestAnimationFrame(step);
+  }
+}
+
+function stopAutoScroll() {
+  scrollSpeed = 0;
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+}
+
+document.addEventListener('dragover', autoScroll);
+document.addEventListener('drop', stopAutoScroll);
+
 function renderSequence() {
   const list = $('#seq');
   list.textContent = '';
@@ -353,10 +442,11 @@ function renderSequence() {
     list.append(
       el('li', {
         class: 'empty',
-        textContent:
-          showing === 'items'
-            ? 'Nothing yet. Tick "card" on some photos.'
-            : 'Nothing yet. Tick "bonus" on photos or videos for the bonus round.',
+        textContent: {
+          items: 'Nothing yet. Tick "card" on some photos.',
+          bonus: 'Nothing yet. Tick "bonus" on photos or videos for the bonus round.',
+          club: 'Nothing yet. Tick "club" on photos or videos for the club interlude, halfway through the show.',
+        }[showing],
       }),
     );
     return;
@@ -378,7 +468,13 @@ function renderSequence() {
     const li = el(
       'li',
       { draggable: true, class: joined ? 'joined' : '' },
-      el('span', { class: 'n', textContent: String(i + 1) }),
+      el('button', {
+        type: 'button',
+        class: 'n',
+        textContent: String(i + 1),
+        title: 'Click and type a number to move it there',
+        onclick: (e) => askPosition(e.currentTarget, i, items.length),
+      }),
       el('img', {
         src: thumbUrl(m),
         alt: '',
@@ -408,6 +504,13 @@ function renderSequence() {
           : null,
         el('button', {
           type: 'button',
+          textContent: '⤒',
+          'aria-label': 'To the top',
+          title: 'To the top',
+          onclick: () => move(i, 0),
+        }),
+        el('button', {
+          type: 'button',
           textContent: '↑',
           'aria-label': 'Earlier',
           onclick: () => move(i, i - 1),
@@ -420,8 +523,15 @@ function renderSequence() {
         }),
         el('button', {
           type: 'button',
+          textContent: '⤓',
+          'aria-label': 'To the bottom',
+          title: 'To the bottom',
+          onclick: () => move(i, items.length - 1),
+        }),
+        el('button', {
+          type: 'button',
           textContent: '✕',
-          'aria-label': showing === 'items' ? 'Take off the card' : 'Take out of the bonus round',
+          'aria-label': `Take out (${WHERE[showing]})`,
           onclick: () => {
             items.splice(i, 1);
             changed();
@@ -429,6 +539,10 @@ function renderSequence() {
         }),
       ),
     );
+    li.addEventListener('dragend', () => {
+      dragFrom = -1;
+      stopAutoScroll();
+    });
     li.addEventListener('dragstart', (e) => {
       dragFrom = i;
       e.dataTransfer.effectAllowed = 'move';
@@ -449,6 +563,7 @@ function renderSequence() {
       if (dragFrom < to) to -= 1;
       move(dragFrom, to);
       dragFrom = -1;
+      stopAutoScroll();
     });
     list.append(li);
   });
@@ -459,9 +574,11 @@ function render() {
   renderSequence();
   const photos = picks.items.filter((p) => p.type === 'photo').length;
   const clips = picks.items.length - photos;
+  const [card, club, bonus] = ['items', 'club', 'bonus'].map((l) => runtime(l));
   $('#summary').textContent =
     `${photos} photo${photos === 1 ? '' : 's'}, ${clips} video part${clips === 1 ? '' : 's'} · ` +
-    `about ${shortClock(runtime())} long`;
+    `Card ${shortClock(card)} · Club ${shortClock(club)} · Bonus ${shortClock(bonus)} · ` +
+    `Total ${shortClock(card + club + bonus)}`;
   if (viewing) {
     renderPanel();
     applyTurn();
@@ -483,7 +600,7 @@ function visibleIds() {
 function openViewer(id) {
   const m = byId.get(id);
   viewing = id;
-  editing = (clipsOf(id)[0] ?? clipsOf(id, 'bonus')[0])?.key ?? null;
+  editing = (clipsOf(id)[0] ?? clipsOf(id, 'bonus')[0] ?? clipsOf(id, 'club')[0])?.key ?? null;
   stopAt = null;
   const stage = $('#stage');
   stage.textContent = '';
@@ -502,7 +619,8 @@ function openViewer(id) {
     });
     stage.append(video);
   }
-  $('#viewer-title').textContent = `${m.kind === 'photo' ? 'Photo' : 'Video'} · ${when(m)}`;
+  $('#viewer-title').textContent =
+    `${m.kind === 'photo' ? 'Photo' : 'Video'} · ${when(m)} · ${m.file}`;
   renderPanel();
   applyTurn();
   const dialog = $('#viewer');
@@ -557,7 +675,17 @@ function renderPanel() {
       class: 'big bonus-btn',
       'aria-pressed': String(extra),
       textContent: extra ? '✓ In the bonus round' : 'Put it in the bonus round',
-      onclick: () => setBonus(m, !extra),
+      onclick: () => setIn('bonus', m, !extra),
+    }),
+  );
+  const club = inClub(m.id);
+  panel.append(
+    el('button', {
+      type: 'button',
+      class: 'big club-btn',
+      'aria-pressed': String(club),
+      textContent: club ? '✓ In the club interlude' : 'Put it in the club interlude',
+      onclick: () => setIn('club', m, !club),
     }),
   );
   panel.append(
@@ -614,15 +742,16 @@ function renderPanel() {
   );
   renderSections(m, 'items');
   renderSections(m, 'bonus');
+  renderSections(m, 'club');
 }
 
-/** The parts of video m used on the card ('items') or in the bonus round, to trim. */
+/** The parts of video m used on the card ('items'), in the bonus round or the club interlude, to trim. */
 function renderSections(m, list) {
   const panel = $('#panel');
   const clips = clipsOf(m.id, list);
   if (!clips.length) return;
 
-  const where = list === 'items' ? 'on the card' : 'in the bonus round';
+  const where = WHERE[list];
   panel.append(
     el('h3', { textContent: `${clips.length > 1 ? 'Sections' : 'Section'} used ${where}` }),
   );
@@ -781,8 +910,12 @@ async function start() {
   // Drop anything whose file has gone from the folder.
   picks.items = picks.items.filter((p) => byId.has(p.src));
   picks.bonus = picks.bonus.filter((p) => byId.has(p.src));
+  picks.club = picks.club.filter((p) => byId.has(p.src));
 
   await loadCrops().catch(() => {});
+  timing = await fetch('/timing.json')
+    .then((r) => r.json())
+    .catch(() => timing);
 
   buildGrid();
   render();
@@ -797,7 +930,7 @@ async function start() {
     }
   });
   $('#sort-picks').addEventListener('click', () => {
-    const what = showing === 'items' ? 'on the card' : 'in the bonus round';
+    const what = WHERE[showing];
     if (!confirm(`Put everything ${what} back in date order (oldest first)?`)) return;
     const date = (p) => byId.get(p.src).date ?? '';
     // Stable: parts of the same video keep their order.

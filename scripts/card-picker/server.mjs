@@ -180,6 +180,22 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(crop));
     }
+    if (path === '/timing.json') {
+      // How long bonus and club photos show (set in card.config.json), for the page's run times.
+      const config = await readFile(join(card, 'card.config.json'), 'utf8').catch(() => '{}');
+      let timing = {};
+      try {
+        const c = JSON.parse(config);
+        timing = {
+          bonusSeconds: c.bonusSeconds ?? null,
+          clubSeconds: c.interlude?.seconds ?? null,
+        };
+      } catch {
+        /* a half-written config: the defaults */
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(timing));
+    }
     if (path === '/manifest.json')
       return await sendFile(req, res, join(card, 'picker', 'manifest.json'));
     for (const [prefix, root] of [

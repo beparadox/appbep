@@ -150,7 +150,9 @@ It plays the card the way the site does, with nobody tapping:
 1. The envelope bobs, then opens. The music starts here, as it does on the tap.
 2. The slideshow: each photo for the card's `photoSeconds` with a slow zoom and
    cross-fades; clips play in full with their own sound while the music fades out and
-   pauses, then picks up where it left off.
+   pauses, then picks up where it left off. A club interlude plays where it does on the
+   site: its "special bulletin" screens (the music hushed), then its photos under the
+   sweeping lights with quicker fades, to the club song from its `musicStart`.
 3. The message on its paper, with the balloon drop, then the 5…1 countdown.
 4. The bonus round: its title card, then the flipbook.
 5. "Happy *n*th Birthday", with balloons floating up; the music fades out and the picture
@@ -159,7 +161,9 @@ It plays the card the way the site does, with nobody tapping:
 With the `"bonusRound"` ending, steps 3–5 are instead: "Happy Birthday _name_!" with the
 balloon drop (3 s), "Get ready for the bonus round!" (3 s), the bonus round (photos at
 `bonusSeconds`, clips played in full), then the message with balloons floating up, and
-the fade to black. A `"blue"` theme recolours the video as it does the card.
+the fade to black. A `"blue"` or `"varsity"` theme recolours the video as it does the card.
+With the interlude's `encore`, the card's song plays once and the club song takes over
+from the end of the slideshow to the finish, as on the site.
 
 The music credit is shown on the message and at the end, as the licence asks.
 

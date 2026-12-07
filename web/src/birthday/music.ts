@@ -33,6 +33,8 @@ export class Music {
   private inClub = false;
   private hushed = false;
   private clubStart: number;
+  /** The club song is playing silently for a moment at the start (see start()). */
+  private priming = false;
 
   /**
    * thenClub: the card's song plays once instead of looping, and if it runs out the club
@@ -85,6 +87,7 @@ export class Music {
     if (this.alt) {
       const el = this.alt.el;
       el.muted = true;
+      this.priming = true;
       el.play()
         .then(() => {
           if (!this.inClub) el.pause();
@@ -92,6 +95,7 @@ export class Music {
         .catch(() => {})
         .finally(() => {
           el.muted = false;
+          this.priming = false;
         });
     }
   }
@@ -121,8 +125,11 @@ export class Music {
     const inClub = club && !!this.alt;
     if (inClub === this.inClub && hushed === this.hushed) return;
     // From clubStart, unless it's still playing (back out and straight in again, as the
-    // show ends into the encore): then it carries on.
-    if (inClub && !this.inClub && this.alt?.el.paused) this.alt.el.currentTime = this.clubStart;
+    // show ends into the encore): then it carries on. Playing only to get ready, it hasn't
+    // really started, so it goes from clubStart too.
+    if (inClub && !this.inClub && this.alt && (this.alt.el.paused || this.priming)) {
+      this.alt.el.currentTime = this.clubStart;
+    }
     this.inClub = inClub;
     this.hushed = hushed;
     this.apply(CROSSFADE);

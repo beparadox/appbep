@@ -166,6 +166,16 @@ export default function BirthdayCard({ data, files }: Props = {}) {
   }
 
   const bonusRound = card?.ending === 'bonusRound';
+
+  // The screen stays on while the card plays by itself: the show, the countdown after it,
+  // and the bonus round. Not while it waits for a tap.
+  useWakeLock(
+    stage === 'show' ||
+      (stage === 'message' && ending) ||
+      stage === 'cheer' ||
+      stage === 'getready' ||
+      stage === 'selfies',
+  );
   const party = THEME_PARTY[card?.theme ?? ''];
 
   // Confetti in the theme's colours too.
@@ -600,6 +610,41 @@ function Countdown({ from, onDone }: { from: number; onDone: () => void }) {
       <span key={n}>{n}</span>
     </div>
   );
+}
+
+/**
+ * Keeps the phone's screen on while `on`. Phones dim and lock when nobody touches them
+ * unless a video is playing, and music alone doesn't count, so a show of photos would go
+ * dark. Asked for again if the page is hidden and comes back (the phone drops it then).
+ */
+function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let done = false;
+    const get = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (done) void l.release().catch(() => {});
+          else lock = l;
+        })
+        .catch(() => {
+          /* not allowed (e.g. low battery): the screen just dims as usual */
+        });
+    };
+    get();
+    const back = () => {
+      if (document.visibilityState === 'visible' && (!lock || lock.released)) get();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', back);
+      void lock?.release().catch(() => {});
+    };
+  }, [on]);
 }
 
 let popCtx: AudioContext | null = null;

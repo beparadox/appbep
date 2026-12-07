@@ -31,13 +31,16 @@ PAGE = """<!doctype html>
     <title>A birthday card for you</title>
     <link rel="stylesheet" href="app/keepsake.css" />
   </head>
-  <body style="margin: 0; background: #1b1035">
+  <body style="margin: 0; background: {background}">
     <div id="root"></div>
     <script src="card/card.js"></script>
     <script src="app/keepsake.js"></script>
   </body>
 </html>
 """
+
+# The page's colour before the card draws (BirthdayCard THEME_COLOR).
+BACKGROUND = {"blue": "#0b1838", "dark": "#05060b", "varsity": "#0b0907"}
 
 README = """A birthday card
 ===============
@@ -81,7 +84,8 @@ def main() -> None:
     data = (files / "card.json").read_text()
     (folder / "card" / "card.js").write_text(f"window.CARD = {data};\n")
 
-    (folder / "Open the card.html").write_text(PAGE)
+    theme = json.loads(data).get("theme") or ""
+    (folder / "Open the card.html").write_text(PAGE.replace("{background}", BACKGROUND.get(theme, "#1b1035")))
     (folder / "README.txt").write_text(README)
 
     zip_path = keep / "birthday-card.zip"

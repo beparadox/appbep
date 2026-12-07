@@ -1098,7 +1098,6 @@
   z-index: 3;
   pointer-events: none;
   overflow: hidden;
-  mix-blend-mode: screen;
   animation: bd-club-in 1.2s ease-out both;
 }
 @keyframes bd-club-in {
@@ -1115,9 +1114,17 @@
   margin-left: -11vmax;
   transform-origin: 50% 0;
   background: linear-gradient(to bottom, var(--c), transparent 80%);
-  opacity: 0.32;
-  filter: blur(8px);
+  opacity: 0.3;
   clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 5%,
+    #000 40%,
+    #000 60%,
+    transparent 95%
+  );
+  mask-image: linear-gradient(to right, transparent 5%, #000 40%, #000 60%, transparent 95%);
+  will-change: transform;
   animation: bd-club-sweep var(--dur) ease-in-out infinite alternate;
   animation-delay: var(--delay);
 }
@@ -1179,20 +1186,6 @@
     animation: none;
   }
 }
-/* A gentle swell: the whole picture slowly brightens a little and settles (slow on
-   purpose: nothing in the club flashes). */
-.bd-club-lights::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.12), transparent 70%);
-  animation: bd-club-beat 4s ease-in-out infinite;
-}
-@keyframes bd-club-beat {
-  50% {
-    opacity: 0;
-  }
-}
 .bd-club-title {
   position: absolute;
   inset: 0;
@@ -1231,13 +1224,12 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bd-club-lights span,
-  .bd-club-lights::after {
+  .bd-club-lights span {
     animation: none;
   }
 }
 
-/* The interlude's text screens: an old TV's "special bulletin", scan lines and a flicker. */
+/* The interlude's text screens: an old TV's "special bulletin", with scan lines, switching on. */
 .bd-bulletin {
   display: grid;
   place-items: center;

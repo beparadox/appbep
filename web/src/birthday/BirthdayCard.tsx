@@ -54,6 +54,13 @@ interface Props {
  */
 export default function BirthdayCard({ data, files }: Props = {}) {
   const { id = '' } = useParams();
+  /**
+   * ?slide=44 starts the show at slide 44 (as numbered on its counter), the first time it
+   * plays: to check part of a card without watching it all.
+   */
+  const startAt = useRef(
+    Math.max(0, (Number(new URLSearchParams(location.search).get('slide')) || 1) - 1),
+  );
   const base = data ? (files ?? '') : cardBase(id);
   const [card, setCard] = useState<CardData | null>(data ?? null);
   const [missing, setMissing] = useState(false);
@@ -193,7 +200,17 @@ export default function BirthdayCard({ data, files }: Props = {}) {
       },
     };
   }, [card]);
+  // While the envelope waits to be tapped, load the show's first few photos.
+  useEffect(() => {
+    if (stage !== 'envelope') return;
+    for (const s of show.slides.slice(0, 3)) {
+      if (s.type === 'photo') new Image().src = base + s.src;
+      else if (s.type === 'video') new Image().src = base + s.poster;
+    }
+  }, [stage, show, base]);
+
   const finished = useCallback(() => {
+    startAt.current = 0;
     setShowDone(true);
     if (bonusRound) {
       goTo('cheer');
@@ -225,7 +242,10 @@ export default function BirthdayCard({ data, files }: Props = {}) {
       return () => clearTimeout(t);
     }
   }, [stage, card]); // eslint-disable-line react-hooks/exhaustive-deps
-  const closeShow = useCallback(() => goTo('hello'), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeShow = useCallback(() => {
+    startAt.current = 0;
+    goTo('hello');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const afterBonusRound = useCallback(() => {
     goTo('message');
     setDrop((d) => d + 1);
@@ -344,6 +364,7 @@ export default function BirthdayCard({ data, files }: Props = {}) {
           extra={muteButton}
           onDone={finished}
           onClose={closeShow}
+          start={startAt.current}
         />
       )}
 
@@ -463,8 +484,8 @@ const THEME_COLOR: Record<string, string> = {
 
 /** Balloons and confetti in a theme's own colours (the default mix if not listed). */
 const THEME_PARTY: Record<string, string[]> = {
-  // Black and gold with cream and crimson.
-  varsity: ['#d4a72c', '#a6192e', '#f3ead7', '#1d1a17', '#f0c75e', '#c8102e'],
+  // Cream and crimson (the page itself is black and gold).
+  varsity: ['#f3ead7', '#a6192e', '#efe3c8', '#c8102e', '#f7f0e1', '#8c1023'],
 };
 
 /** Balloons drifting up the screen. Tap one and it pops; another comes along later. */

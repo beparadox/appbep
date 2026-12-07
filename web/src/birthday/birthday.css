@@ -557,6 +557,10 @@
 .bd-slide-in {
   animation: bd-fade 0.7s ease both;
 }
+/* The club's faster photos: a quicker cross-fade (CLUB_FADE_MS in Slideshow.tsx). */
+.bd-slide-in.bd-slide-quick {
+  animation-duration: 0.4s;
+}
 @keyframes bd-fade {
   from {
     opacity: 0;
@@ -991,55 +995,54 @@
 }
 
 /* ---------- Varsity (card.theme = 'varsity'): black and gold, cream and crimson ---------- */
+/* Two pairs, kept apart: black and gold for the page and its lettering; cream and crimson
+   for the party (balloons, confetti: THEME_PARTY) and the letter. */
 .bd.bd-theme-varsity {
-  --ink: #f6efe0;
-  --soft: #e2d5ba;
-  --pink: #c8102e; /* the accent colour, crimson; pink by name only here */
-  --violet: #8c1023;
+  --ink: #f3e9d2;
+  --soft: #d9c48f;
+  --pink: #e3b341; /* the accent colour, gold here; pink by name only */
+  --violet: #b8891f;
   --gold: #e3b341;
-  --teal: #f3ead7; /* cream, in the title's shimmer */
+  --teal: #f5d77a;
   --paper: #f7f0e1;
   background:
-    radial-gradient(ellipse at 12% 0%, rgba(200, 16, 46, 0.34), transparent 55%),
-    radial-gradient(ellipse at 92% 100%, rgba(227, 179, 65, 0.2), transparent 55%),
-    linear-gradient(160deg, #0b0907 0%, #15100c 55%, #1f0c10 100%);
+    radial-gradient(ellipse at 50% 110%, rgba(227, 179, 65, 0.12), transparent 60%),
+    linear-gradient(170deg, #0a0908 0%, #0e0c0a 60%, #13100c 100%);
 }
 .bd-theme-varsity .bd-env-back {
-  background: #0d0b09;
+  background: #0b0a08;
 }
 .bd-theme-varsity .bd-env-front {
-  background: linear-gradient(160deg, #26211c, #18140f 60%, #100d0a);
-  box-shadow: inset 0 0 0 2px rgba(227, 179, 65, 0.65);
+  background: linear-gradient(160deg, #211d18, #15120f 60%, #0e0c0a);
+  box-shadow: inset 0 0 0 2px rgba(227, 179, 65, 0.7);
 }
 .bd-theme-varsity .bd-flap {
-  background: linear-gradient(180deg, #2f2821, #1e1914);
+  background: linear-gradient(180deg, #2a2520, #1a1612);
 }
 .bd-theme-varsity .bd-to {
-  color: #f6efe0;
-  text-shadow:
-    0 0 10px rgba(227, 179, 65, 0.75),
-    0 0 26px rgba(200, 16, 46, 0.55);
+  color: #f0c75e;
+  text-shadow: 0 0 12px rgba(227, 179, 65, 0.55);
 }
 .bd-theme-varsity .bd-letter,
 .bd-theme-varsity .bd-seal {
-  color: #15100c;
+  color: #13100c;
 }
-/* Gold shining through cream, with a crimson edge, like varsity lettering. */
+/* Gold lettering, with a darker gold edge. */
 .bd-theme-varsity .bd-happy,
 .bd-theme-varsity .bd-birthday {
-  background-image: linear-gradient(90deg, #d4a72c, #f0c75e, #f6efe0, #f0c75e, #d4a72c);
-  filter: drop-shadow(0 3px 0 #8c1023) drop-shadow(0 0 14px rgba(200, 16, 46, 0.35));
+  background-image: linear-gradient(90deg, #c9971f, #e3b341, #f7dd8a, #e3b341, #c9971f);
+  filter: drop-shadow(0 3px 0 #5a420f) drop-shadow(0 0 16px rgba(227, 179, 65, 0.25));
 }
 .bd-theme-varsity .bd-name {
-  color: #f6efe0;
+  color: #f0c75e;
   text-shadow:
-    0 0 18px rgba(227, 179, 65, 0.75),
-    0 4px 0 #8c1023;
+    0 0 18px rgba(227, 179, 65, 0.5),
+    0 4px 0 #5a420f;
 }
 .bd-theme-varsity .bd-primary {
-  color: #15100c;
+  color: #13100c;
   background: linear-gradient(90deg, #f0c75e, #d4a72c);
-  box-shadow: 0 8px 24px rgba(227, 179, 65, 0.4);
+  box-shadow: 0 8px 24px rgba(227, 179, 65, 0.35);
   animation-name: bd-pulse-varsity;
 }
 .bd-theme-varsity .bd-primary:hover {
@@ -1047,31 +1050,35 @@
 }
 @keyframes bd-pulse-varsity {
   50% {
-    box-shadow: 0 8px 34px rgba(227, 179, 65, 0.8);
+    box-shadow: 0 8px 34px rgba(227, 179, 65, 0.75);
   }
 }
 .bd-theme-varsity .bd-pill:not(.bd-primary) {
-  border-color: rgba(243, 234, 215, 0.55);
+  border-color: rgba(227, 179, 65, 0.5);
 }
 .bd-theme-varsity .bd-reel {
-  background: #0b0907;
+  background: #0a0908;
 }
 .bd-theme-varsity .bd-reel-intro {
   background:
-    radial-gradient(ellipse at 50% 30%, rgba(200, 16, 46, 0.3), transparent 60%),
-    linear-gradient(160deg, #0b0907 0%, #15100c 55%, #1f0c10 100%);
+    radial-gradient(ellipse at 50% 30%, rgba(227, 179, 65, 0.14), transparent 60%),
+    linear-gradient(170deg, #0a0908 0%, #0e0c0a 60%, #13100c 100%);
 }
 .bd-theme-varsity .bd-reel-intro h2 {
-  color: #f6efe0;
+  color: #f0c75e;
   text-shadow:
-    0 0 18px rgba(227, 179, 65, 0.7),
-    0 3px 0 #8c1023;
+    0 0 18px rgba(227, 179, 65, 0.5),
+    0 3px 0 #5a420f;
 }
+.bd-theme-varsity .bd-reel-skip {
+  background: rgba(10, 9, 8, 0.7);
+}
+/* The letter: cream and crimson. */
 .bd-theme-varsity .bd-paper {
   color: #1d1712;
   box-shadow:
-    0 0 0 3px #d4a72c,
-    0 18px 50px rgba(0, 0, 0, 0.5);
+    0 0 0 3px #a6192e,
+    0 18px 50px rgba(0, 0, 0, 0.6);
 }
 .bd-theme-varsity .bd-paper h2 {
   color: #990000;
@@ -1081,7 +1088,7 @@
 }
 .bd-theme-varsity .bd-countdown {
   border-color: rgba(227, 179, 65, 0.7);
-  background: rgba(15, 11, 8, 0.78);
+  background: rgba(10, 9, 8, 0.8);
 }
 
 /* ---------- The club interlude: lights sweep over the slideshow ---------- */
@@ -1122,13 +1129,64 @@
     transform: rotate(38deg);
   }
 }
-/* A soft beat: the whole picture pulses a little brighter. */
+/* Beams from the sides: a soft cone of light from each edge, sweeping slowly up and down
+   like the stage lights above. No flashing: they stay at an even brightness (flashing
+   lights can set off seizures). Softened with a mask, not a blur filter, and only their
+   angle changes: phones draw that smoothly, where blurring a big moving beam (or
+   changing its colour) costs frames. */
+.bd-club-side {
+  position: absolute;
+  top: 50%;
+  width: 130%;
+  height: 26vmax;
+  margin-top: -13vmax;
+  opacity: 0.38;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 5%,
+    #000 40%,
+    #000 60%,
+    transparent 95%
+  );
+  mask-image: linear-gradient(to bottom, transparent 5%, #000 40%, #000 60%, transparent 95%);
+  will-change: transform;
+  animation: bd-club-tilt 5s ease-in-out infinite alternate;
+}
+.bd-club-left {
+  left: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(to right, #e879f9, rgba(232, 121, 249, 0) 75%);
+  clip-path: polygon(0 44%, 0 56%, 100% 100%, 100% 0);
+}
+.bd-club-right {
+  right: 0;
+  transform-origin: 100% 50%;
+  background: linear-gradient(to left, #22d3ee, rgba(34, 211, 238, 0) 75%);
+  clip-path: polygon(100% 44%, 100% 56%, 0 100%, 0 0);
+  animation-delay: -2.5s;
+  animation-direction: alternate-reverse;
+}
+@keyframes bd-club-tilt {
+  from {
+    transform: rotate(-22deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bd-club-side {
+    animation: none;
+  }
+}
+/* A gentle swell: the whole picture slowly brightens a little and settles (slow on
+   purpose: nothing in the club flashes). */
 .bd-club-lights::after {
   content: '';
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.12), transparent 70%);
-  animation: bd-club-beat 0.5s ease-out infinite;
+  animation: bd-club-beat 4s ease-in-out infinite;
 }
 @keyframes bd-club-beat {
   50% {
@@ -1166,15 +1224,6 @@
   70% {
     opacity: 1;
     transform: scale(1);
-  }
-  20%,
-  30%,
-  40% {
-    opacity: 0.55;
-  }
-  25%,
-  35% {
-    opacity: 1;
   }
   100% {
     opacity: 0;
@@ -1240,16 +1289,10 @@
     opacity: 0;
     transform: scaleY(0.02);
   }
-  8% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-  12% {
-    opacity: 0.4;
-  }
-  16%,
+  12%,
   100% {
     opacity: 1;
+    transform: scaleY(1);
   }
 }
 @media (prefers-reduced-motion: reduce) {

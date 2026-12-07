@@ -29,10 +29,18 @@ interface Props {
   extra?: ReactNode;
   onDone: () => void;
   onClose: () => void;
+  /** The slide to start from (0, the first, if not given). */
+  start?: number;
 }
 
 const FADE_MS = 700;
+/** In the club the photos come faster, so they cross-fade faster too. */
+const CLUB_FADE_MS = 400;
 const CHROME_MS = 3000;
+/** How many slides ahead to load. */
+const AHEAD = 5;
+/** The longest a photo waits for the next one to load before moving on anyway. */
+const WAIT_MS = 2500;
 
 /**
  * Full-screen slideshow. Photos show for photoSeconds each with a slow zoom, cross-fading
@@ -49,8 +57,9 @@ export default function Slideshow({
   extra,
   onDone,
   onClose,
+  start = 0,
 }: Props) {
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => Math.max(0, Math.min(start, slides.length - 1)));
   const [prev, setPrev] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [chrome, setChrome] = useState(true);
@@ -98,24 +107,65 @@ export default function Slideshow({
   // The previous slide stays underneath until the new one has faded in.
   useEffect(() => {
     if (prev == null) return;
-    const t = setTimeout(() => setPrev(null), FADE_MS + 50);
+    const t = setTimeout(() => setPrev(null), (inClub ? CLUB_FADE_MS : FADE_MS) + 50);
     return () => clearTimeout(t);
-  }, [prev, i]);
+  }, [prev, i, inClub]);
 
-  // Photos and text screens move on by themselves.
+  // Photos loaded (and decoded) ahead of time, kept so the browser doesn't drop them.
+  const loaded = useRef(new Map<string, Promise<void>>());
+  const load = useCallback(
+    (s: ShowSlide | undefined): Promise<void> => {
+      if (!s || s.type === 'text') return Promise.resolve();
+      const url = base + (s.type === 'photo' ? s.src : s.poster);
+      let p = loaded.current.get(url);
+      if (!p) {
+        const img = new Image();
+        img.src = url;
+        p = img.decode().catch(() => {});
+        loaded.current.set(url, p);
+      }
+      return p;
+    },
+    [base],
+  );
+
+  // Photos and text screens move on by themselves: once their time is up and the next
+  // slide is ready (so it fades in whole, not as a blank), or after WAIT_MS at most.
   useEffect(() => {
     if (!slide || slide.type === 'video' || paused) return;
-    const t = setTimeout(() => go(i + 1), (slide.type === 'text' ? slide.seconds : seconds) * 1000);
-    return () => clearTimeout(t);
-  }, [slide, paused, i, seconds, go]);
+    let gone = false;
+    let wait = 0;
+    const t = setTimeout(
+      () => {
+        const ready = load(slides[i + 1]);
+        const later = new Promise<void>((done) => {
+          wait = window.setTimeout(done, WAIT_MS);
+        });
+        void Promise.race([ready, later]).then(() => {
+          if (!gone) go(i + 1);
+        });
+      },
+      (slide.type === 'text' ? slide.seconds : seconds) * 1000,
+    );
+    return () => {
+      gone = true;
+      clearTimeout(t);
+      clearTimeout(wait);
+    };
+  }, [slide, slides, paused, i, seconds, go, load]);
 
-  // Load the next few photos ahead of time.
+  // Load the next few slides ahead of time, and let go of ones further back (a phone's
+  // memory won't hold a whole show of decoded photos).
   useEffect(() => {
-    for (const s of slides.slice(i + 1, i + 4)) {
-      if (s.type === 'photo') new Image().src = base + s.src;
-      else if (s.type === 'video') new Image().src = base + s.poster;
-    }
-  }, [i, slides, base]);
+    const near = slides.slice(Math.max(0, i - 1), i + 1 + AHEAD);
+    for (const s of near) void load(s);
+    const keep = new Set(
+      near.map((s) =>
+        s.type === 'photo' ? base + s.src : s.type === 'video' ? base + s.poster : '',
+      ),
+    );
+    for (const url of loaded.current.keys()) if (!keep.has(url)) loaded.current.delete(url);
+  }, [i, slides, load, base]);
 
   // A video clip: put the shared <video> on stage and play it to the end.
   useEffect(() => {
@@ -201,7 +251,7 @@ export default function Slideshow({
       {prev != null && slides[prev] && (
         <SlideView key={`s${prev}`} slide={slides[prev]} base={base} seconds={seconds} />
       )}
-      <SlideView key={`s${i}`} slide={slide} base={base} seconds={seconds} entering>
+      <SlideView key={`s${i}`} slide={slide} base={base} seconds={seconds} entering quick={inClub}>
         {slide.type === 'video' && <div ref={host} className="bd-video-host" />}
       </SlideView>
 
@@ -258,10 +308,15 @@ export default function Slideshow({
 
 const CLUB_COLORS = ['#22d3ee', '#e879f9', '#a3e635', '#facc15', '#f43f5e'];
 
-/** Coloured beams sweeping back and forth over the club interlude. */
+/**
+ * Coloured beams sweeping back and forth over the club interlude, from above and from
+ * each side. Nothing flashes (flashing lights can set off seizures).
+ */
 function ClubLights() {
   return (
     <div className="bd-club-lights" aria-hidden="true">
+      <i className="bd-club-side bd-club-left" />
+      <i className="bd-club-side bd-club-right" />
       {CLUB_COLORS.map((c, n) => (
         <span
           key={c}
@@ -285,24 +340,28 @@ function SlideView({
   base,
   seconds,
   entering,
+  quick,
   children,
 }: {
   slide: ShowSlide;
   base: string;
   seconds: number;
   entering?: boolean;
+  /** A quicker fade in (the club's). */
+  quick?: boolean;
   children?: ReactNode;
 }) {
+  const fade = entering ? ` bd-slide-in${quick ? ' bd-slide-quick' : ''}` : '';
   if (slide.type === 'text') {
     return (
-      <div className={`bd-slide bd-bulletin${entering ? ' bd-slide-in' : ''}`}>
+      <div className={`bd-slide bd-bulletin${fade}`}>
         <p className="bd-bulletin-text">{slide.text}</p>
       </div>
     );
   }
   const still = base + (slide.type === 'photo' ? slide.src : slide.poster);
   return (
-    <div className={`bd-slide${entering ? ' bd-slide-in' : ''}`}>
+    <div className={`bd-slide${fade}`}>
       <img className="bd-slide-blur" src={still} alt="" />
       {slide.type === 'photo' ? (
         <img

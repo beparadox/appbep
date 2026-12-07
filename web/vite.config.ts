@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
@@ -64,34 +64,45 @@ const TYPES: Record<string, string> = {
 };
 function cardFiles(): Plugin {
   const dir = process.env.CARDS_DIR ? path.resolve(process.env.CARDS_DIR) : null;
+  const serve: Connect.NextHandleFunction = (req, res, next) => {
+    if (!dir) return next();
+    const m = /^\/cards\/([a-z0-9]+\/[\w.-]+)$/.exec((req.url ?? '').split('?')[0] ?? '');
+    if (!m?.[1]) return next();
+    const file = path.join(dir, m[1]);
+    if (!fs.existsSync(file)) {
+      res.statusCode = 404;
+      return res.end();
+    }
+    const size = fs.statSync(file).size;
+    res.setHeader('content-type', TYPES[path.extname(file)] ?? 'application/octet-stream');
+    res.setHeader('accept-ranges', 'bytes');
+    // Like the site: photos and clips have hashed names, so they can be kept (and the
+    // slideshow's loading ahead works); card.json changes with every rebuild.
+    res.setHeader(
+      'cache-control',
+      m[1].endsWith('/card.json') ? 'no-cache' : 'public, max-age=31536000, immutable',
+    );
+    // Videos need byte ranges to play and seek (Safari won't play them without).
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range) {
+      const start = range[1] ? Number(range[1]) : size - Number(range[2]);
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      res.statusCode = 206;
+      res.setHeader('content-range', `bytes ${start}-${end}/${size}`);
+      res.setHeader('content-length', end - start + 1);
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.setHeader('content-length', size);
+    fs.createReadStream(file).pipe(res);
+  };
   return {
     name: 'card-files',
+    // `vite` (the dev server) and `vite preview` (the built site, as fast as it'll be live).
     configureServer(server) {
-      if (!dir) return;
-      server.middlewares.use((req, res, next) => {
-        const m = /^\/cards\/([a-z0-9]+\/[\w.-]+)$/.exec((req.url ?? '').split('?')[0] ?? '');
-        if (!m?.[1]) return next();
-        const file = path.join(dir, m[1]);
-        if (!fs.existsSync(file)) {
-          res.statusCode = 404;
-          return res.end();
-        }
-        const size = fs.statSync(file).size;
-        res.setHeader('content-type', TYPES[path.extname(file)] ?? 'application/octet-stream');
-        res.setHeader('accept-ranges', 'bytes');
-        // Videos need byte ranges to play and seek (Safari won't play them without).
-        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-        if (range) {
-          const start = range[1] ? Number(range[1]) : size - Number(range[2]);
-          const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
-          res.statusCode = 206;
-          res.setHeader('content-range', `bytes ${start}-${end}/${size}`);
-          res.setHeader('content-length', end - start + 1);
-          return fs.createReadStream(file, { start, end }).pipe(res);
-        }
-        res.setHeader('content-length', size);
-        fs.createReadStream(file).pipe(res);
-      });
+      server.middlewares.use(serve);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serve);
     },
   };
 }
